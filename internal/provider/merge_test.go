@@ -200,22 +200,29 @@ func TestCloneObjectSharesTheObjectsContainedInAList(t *testing.T) {
 	}
 }
 
-func TestCloneObjectTurnsAnEmptyListIntoNull(t *testing.T) {
-	// Known limitation: an empty list is copied as a nil slice, so it is
-	// written back as a JSON null instead of an empty JSON array.
+func TestCloneObjectKeepsAnEmptyList(t *testing.T) {
+	// An empty list must stay an empty list: the provider writes the whole
+	// UserData document back, so a nil slice would be sent as a JSON null
+	// instead of an empty JSON array.
 	original := decodeDocument(t, `{"options":[]}`)
 	clone := cloneObject(original)
 
 	options, ok := clone["options"].([]any)
-	if !ok || options != nil {
-		t.Fatalf("documented limitation: an empty list is cloned as a nil list: %#v", clone["options"])
+	if !ok {
+		t.Fatalf("an empty list must be cloned as a list: %#v", clone["options"])
+	}
+	if options == nil {
+		t.Fatalf("an empty list must not be cloned as a nil list: %#v", clone["options"])
+	}
+	if len(options) != 0 {
+		t.Fatalf("an empty list must be cloned as an empty list: %#v", options)
 	}
 	encoded, err := json.Marshal(clone)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if string(encoded) != `{"options":null}` {
-		t.Fatalf("documented limitation: an empty list is written as a null: %s", encoded)
+	if string(encoded) != `{"options":[]}` {
+		t.Fatalf("an empty list must be written as an empty array: %s", encoded)
 	}
 }
 

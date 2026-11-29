@@ -409,7 +409,9 @@ func cloneObject(value map[string]any) map[string]any {
 		if nested, ok := child.(map[string]any); ok {
 			out[key] = cloneObject(nested)
 		} else if list, ok := child.([]any); ok {
-			out[key] = append([]any(nil), list...)
+			// A non nil empty slice keeps an empty list empty: a nil slice
+			// would be written back as a JSON null instead of an empty array.
+			out[key] = append([]any{}, list...)
 		} else {
 			out[key] = child
 		}
