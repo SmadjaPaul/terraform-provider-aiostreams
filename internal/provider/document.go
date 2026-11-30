@@ -70,7 +70,11 @@ func desiredDocumentForUpdate(ctx context.Context, config configurationModel, re
 		}
 		items := []any{}
 		for _, model := range models {
-			item := map[string]any{"id": requiredString(model.ID, "services.id")}
+			identifier, err := requiredString(model.ID, "services.id")
+			if err != nil {
+				return nil, err
+			}
+			item := map[string]any{"id": identifier}
 			if !model.Enabled.IsNull() && !model.Enabled.IsUnknown() {
 				item["enabled"] = model.Enabled.ValueBool()
 			}
@@ -80,12 +84,12 @@ func desiredDocumentForUpdate(ctx context.Context, config configurationModel, re
 			}
 			if credentials != nil {
 				item["credentials"] = credentials
-			} else if existing := findObjectByString(base["services"], "id", model.ID.ValueString()); existing != nil {
+			} else if existing := findObjectByString(base["services"], "id", identifier); existing != nil {
 				item["credentials"] = existing["credentials"]
 			} else {
 				item["credentials"] = map[string]any{}
 			}
-			if existing := findObjectByString(base["services"], "id", model.ID.ValueString()); existing != nil {
+			if existing := findObjectByString(base["services"], "id", identifier); existing != nil {
 				merged := cloneObject(existing)
 				mergeObject(merged, item)
 				item = merged
@@ -102,8 +106,14 @@ func desiredDocumentForUpdate(ctx context.Context, config configurationModel, re
 		}
 		items := []any{}
 		for _, model := range models {
-			instanceID := requiredString(model.InstanceID, "addons.instance_id")
-			typeName := requiredString(model.Type, "addons.type")
+			instanceID, err := requiredString(model.InstanceID, "addons.instance_id")
+			if err != nil {
+				return nil, err
+			}
+			typeName, err := requiredString(model.Type, "addons.type")
+			if err != nil {
+				return nil, err
+			}
 			item := map[string]any{"type": typeName, "instanceId": instanceID, "enabled": model.Enabled.ValueBool()}
 			if !model.Category.IsNull() && !model.Category.IsUnknown() {
 				item["category"] = model.Category.ValueString()
@@ -146,7 +156,15 @@ func desiredDocumentForUpdate(ctx context.Context, config configurationModel, re
 		}
 		items := make([]any, 0, len(models))
 		for _, model := range models {
-			item := map[string]any{"id": requiredString(model.ID, "catalogs.id"), "type": requiredString(model.Type, "catalogs.type")}
+			identifier, err := requiredString(model.ID, "catalogs.id")
+			if err != nil {
+				return nil, err
+			}
+			kind, err := requiredString(model.Type, "catalogs.type")
+			if err != nil {
+				return nil, err
+			}
+			item := map[string]any{"id": identifier, "type": kind}
 			for key, value := range map[string]types.String{"name": model.Name, "addonName": model.AddonName} {
 				if !value.IsNull() && !value.IsUnknown() {
 					item[key] = value.ValueString()
@@ -156,6 +174,15 @@ func desiredDocumentForUpdate(ctx context.Context, config configurationModel, re
 				if !value.IsNull() && !value.IsUnknown() {
 					item[key] = value.ValueBool()
 				}
+			}
+			// A catalog is identified by its id and its type. The remote entry
+			// holds fields the provider does not manage, for example
+			// "shuffle": they are preserved as long as the same catalog is
+			// declared in the configuration.
+			if existing := findObjectByStringPair(base["catalogModifications"], "id", identifier, "type", kind); existing != nil {
+				merged := cloneObject(existing)
+				mergeObject(merged, item)
+				item = merged
 			}
 			items = append(items, item)
 		}
@@ -169,7 +196,15 @@ func desiredDocumentForUpdate(ctx context.Context, config configurationModel, re
 		}
 		items := make([]any, 0, len(models))
 		for _, model := range models {
-			item := map[string]any{"id": requiredString(model.ID, "templates.id"), "version": requiredString(model.Version, "templates.version")}
+			identifier, err := requiredString(model.ID, "templates.id")
+			if err != nil {
+				return nil, err
+			}
+			version, err := requiredString(model.Version, "templates.version")
+			if err != nil {
+				return nil, err
+			}
+			item := map[string]any{"id": identifier, "version": version}
 			for key, value := range map[string]types.String{"url": model.URL, "dismissedVersion": model.DismissedVersion} {
 				if !value.IsNull() && !value.IsUnknown() {
 					item[key] = value.ValueString()
@@ -177,6 +212,15 @@ func desiredDocumentForUpdate(ctx context.Context, config configurationModel, re
 			}
 			if !model.Ignored.IsNull() && !model.Ignored.IsUnknown() {
 				item["ignored"] = model.Ignored.ValueBool()
+			}
+			// A template is identified by its id. The remote entry holds fields
+			// the provider does not manage, for example "dismissed": they are
+			// preserved as long as the same template is declared in the
+			// configuration.
+			if existing := findObjectByString(base["appliedTemplates"], "id", identifier); existing != nil {
+				merged := cloneObject(existing)
+				mergeObject(merged, item)
+				item = merged
 			}
 			items = append(items, item)
 		}
@@ -209,7 +253,15 @@ func desiredDocumentForUpdate(ctx context.Context, config configurationModel, re
 			if err := validateLockConfiguration(model, "personas"); err != nil {
 				return nil, err
 			}
-			item := map[string]any{"id": requiredString(model.ID, "personas.id"), "name": requiredString(model.Name, "personas.name")}
+			identifier, err := requiredString(model.ID, "personas.id")
+			if err != nil {
+				return nil, err
+			}
+			name, err := requiredString(model.Name, "personas.name")
+			if err != nil {
+				return nil, err
+			}
+			item := map[string]any{"id": identifier, "name": name}
 			var existing map[string]any
 			if found := findObjectByString(jellyfin["personas"], "id", model.ID.ValueString()); found != nil {
 				existing = found
@@ -442,11 +494,34 @@ func findObjectByString(value any, key, expected string) map[string]any {
 	return nil
 }
 
-func requiredString(value types.String, name string) string {
-	if value.IsNull() || value.IsUnknown() || strings.TrimSpace(value.ValueString()) == "" {
-		return "<missing>"
+// findObjectByStringPair matches a list entry on two string fields at once. A
+// catalog modification is identified by its id and its type, so both must
+// match the same remote entry.
+func findObjectByStringPair(value any, firstKey, first, secondKey, second string) map[string]any {
+	items, ok := value.([]any)
+	if !ok {
+		return nil
 	}
-	return value.ValueString()
+	for _, item := range items {
+		object, ok := item.(map[string]any)
+		if !ok {
+			continue
+		}
+		if fmt.Sprint(object[firstKey]) == first && fmt.Sprint(object[secondKey]) == second {
+			return object
+		}
+	}
+	return nil
+}
+
+// requiredString returns the value of a mandatory attribute. A missing or
+// blank value stops the write: the provider must never send a placeholder
+// identifier to AIOStreams, the diagnostic names the offending field instead.
+func requiredString(value types.String, name string) (string, error) {
+	if value.IsNull() || value.IsUnknown() || strings.TrimSpace(value.ValueString()) == "" {
+		return "", fmt.Errorf("%s is required and must not be empty", name)
+	}
+	return value.ValueString(), nil
 }
 
 func stringList(ctx context.Context, value types.List) ([]string, bool, error) {
