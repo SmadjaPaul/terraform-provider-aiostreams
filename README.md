@@ -29,6 +29,13 @@ This repository is not an Atlantis production release yet. The corresponding
 `homelab-infra/terraform/aiostreams` root remains pending dedicated backend,
 provider distribution, identity, recovery and runtime admission.
 
+## Documentation
+
+- [Provider index](docs/index.md) and
+  [`aiostreams_configuration`](docs/resources/configuration.md).
+- Examples: [provider](examples/provider/provider.tf) and
+  [resource](examples/resources/aiostreams_configuration/resource.tf).
+
 ## Agent pod setup (Optio)
 
 Optio runs `.optio/setup.sh` once per agent pod. The script installs the Go
