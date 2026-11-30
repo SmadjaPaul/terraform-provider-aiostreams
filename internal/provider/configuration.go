@@ -315,11 +315,88 @@ func (r *configurationResource) ModifyPlan(ctx context.Context, req resource.Mod
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	desired, err := desiredDocument(ctx, config, nil)
-	if err != nil {
+	var state configurationModel
+	if !req.State.Raw.IsNull() && req.State.Raw.IsKnown() {
+		resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
+		if resp.Diagnostics.HasError() {
+			return
+		}
+	}
+	fingerprint, predictable := "", false
+	if req.Config.Raw.IsFullyKnown() {
+		// A value another resource computes leaves the managed document
+		// undetermined: the fingerprint of the plan cannot be predicted.
+		fingerprint, predictable = plannedManagedFingerprint(ctx, config, state)
+	}
+	if !predictable {
+		resp.Diagnostics.Append(resp.Plan.SetAttribute(ctx, path.Root("managed_fingerprint"), types.StringUnknown())...)
 		return
 	}
-	resp.Diagnostics.Append(resp.Plan.SetAttribute(ctx, path.Root("managed_fingerprint"), types.StringValue(managedFingerprintForConfig(desired, config)))...)
+	resp.Diagnostics.Append(resp.Plan.SetAttribute(ctx, path.Root("managed_fingerprint"), types.StringValue(fingerprint))...)
+}
+
+// plannedManagedFingerprint predicts the managed fingerprint the apply
+// publishes.
+//
+// The applied fingerprint is computed on the remote UserData merged with the
+// configuration, because the provider preserves the managed fields the
+// configuration does not declare. That value cannot be predicted without the
+// remote document, so the plan keeps the fingerprint of the state when the
+// configuration did not change since the last apply: the remote document
+// already carries the configured values, and its fingerprint is the one the
+// state holds. Any other configuration leaves the planned value unknown, and
+// the apply publishes the value it computes.
+func plannedManagedFingerprint(ctx context.Context, config, state configurationModel) (string, bool) {
+	if state.ManagedFingerprint.IsNull() || state.ManagedFingerprint.IsUnknown() || state.ManagedFingerprint.ValueString() == "" {
+		return "", false
+	}
+	if !configurationUnchanged(ctx, config, state) {
+		return "", false
+	}
+	return state.ManagedFingerprint.ValueString(), true
+}
+
+// configurationUnchanged reports whether the configuration still describes the
+// same managed document as the state.
+//
+// The two documents are built the way the applied ones are and compared once
+// their secrets are redacted, the way the managed fingerprint sees them: the
+// state never stores the write-only values, and the fingerprint redacts them.
+// A write-only value the fingerprint keeps (the secret overlay, the write-only
+// addon options) is therefore reported as a change, because the plan cannot
+// predict the fingerprint of the merged remote document.
+func configurationUnchanged(ctx context.Context, config, state configurationModel) bool {
+	desired, err := desiredDocumentForUpdate(ctx, config, nil, &state)
+	if err != nil {
+		return false
+	}
+	previous, err := desiredDocumentForUpdate(ctx, state, nil, &state)
+	if err != nil {
+		return false
+	}
+	first, ok := redactedDocument(desired)
+	if !ok {
+		return false
+	}
+	second, ok := redactedDocument(previous)
+	if !ok {
+		return false
+	}
+	return first == second
+}
+
+// redactedDocument returns the canonical form of a UserData document once its
+// secrets are redacted, the way the managed fingerprint sees it.
+func redactedDocument(raw json.RawMessage) (string, bool) {
+	var value map[string]any
+	if json.Unmarshal(raw, &value) != nil || value == nil {
+		return "", false
+	}
+	canonical, err := json.Marshal(redactSecrets(value))
+	if err != nil {
+		return "", false
+	}
+	return string(canonical), true
 }
 
 func (r *configurationResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
