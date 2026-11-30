@@ -220,60 +220,23 @@ func TestImplicitDeleteIsNeverImplemented(t *testing.T) {
 // silently dropped from the document sent to AIOStreams.
 
 func testServiceTypes() map[string]attr.Type {
-	return map[string]attr.Type{
-		"id":                  types.StringType,
-		"enabled":             types.BoolType,
-		"credentials_json_wo": types.StringType,
-	}
+	return map[string]attr.Type{"id": types.StringType, "enabled": types.BoolType, "credentials_json_wo": types.StringType}
 }
 
 func testAddonTypes() map[string]attr.Type {
-	return map[string]attr.Type{
-		"type":            types.StringType,
-		"instance_id":     types.StringType,
-		"enabled":         types.BoolType,
-		"options_json":    types.StringType,
-		"options_json_wo": types.StringType,
-		"category":        types.StringType,
-	}
+	return map[string]attr.Type{"type": types.StringType, "instance_id": types.StringType, "enabled": types.BoolType, "options_json": types.StringType, "options_json_wo": types.StringType, "category": types.StringType}
 }
 
 func testCatalogTypes() map[string]attr.Type {
-	return map[string]attr.Type{
-		"id":               types.StringType,
-		"type":             types.StringType,
-		"name":             types.StringType,
-		"enabled":          types.BoolType,
-		"show_on_home":     types.BoolType,
-		"only_on_discover": types.BoolType,
-		"only_on_search":   types.BoolType,
-		"disable_search":   types.BoolType,
-		"addon_name":       types.StringType,
-	}
+	return map[string]attr.Type{"id": types.StringType, "type": types.StringType, "name": types.StringType, "enabled": types.BoolType, "show_on_home": types.BoolType, "only_on_discover": types.BoolType, "only_on_search": types.BoolType, "disable_search": types.BoolType, "addon_name": types.StringType}
 }
 
 func testTemplateTypes() map[string]attr.Type {
-	return map[string]attr.Type{
-		"id":                types.StringType,
-		"version":           types.StringType,
-		"url":               types.StringType,
-		"dismissed_version": types.StringType,
-		"ignored":           types.BoolType,
-	}
+	return map[string]attr.Type{"id": types.StringType, "version": types.StringType, "url": types.StringType, "dismissed_version": types.StringType, "ignored": types.BoolType}
 }
 
 func testPersonaTypes() map[string]attr.Type {
-	return map[string]attr.Type{
-		"id":              types.StringType,
-		"name":            types.StringType,
-		"avatar":          types.StringType,
-		"variants":        types.ListType{ElemType: types.StringType},
-		"trackers":        types.ListType{ElemType: types.StringType},
-		"history":         types.StringType,
-		"hidden":          types.BoolType,
-		"lock_wo":         types.StringType,
-		"lock_wo_version": types.Int64Type,
-	}
+	return map[string]attr.Type{"id": types.StringType, "name": types.StringType, "avatar": types.StringType, "variants": types.ListType{ElemType: types.StringType}, "trackers": types.ListType{ElemType: types.StringType}, "history": types.StringType, "hidden": types.BoolType, "lock_wo": types.StringType, "lock_wo_version": types.Int64Type}
 }
 
 // testObjectList builds the list of nested objects the provider expects for
