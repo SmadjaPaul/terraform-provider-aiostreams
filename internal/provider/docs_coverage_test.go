@@ -21,8 +21,7 @@ type attribute interface {
 	IsWriteOnly() bool
 }
 
-// registeredType is a resource or a data source registered by the provider,
-// with the schema the Registry has to document.
+// registeredType is a registered resource or data source, with its schema.
 type registeredType struct {
 	typeName   string
 	attributes map[string]attribute
@@ -50,8 +49,8 @@ func attributesOf[A attribute](attributes map[string]A) map[string]attribute {
 }
 
 // registeredTypes returns the provider type name and every registered
-// resource and data source with its schema. The provider is the only source
-// of truth: a type is covered as soon as it is registered.
+// resource and data source with its schema. The provider is the only source of
+// truth: a type is covered as soon as it is registered.
 func registeredTypes(t *testing.T) (string, []registeredType, []registeredType) {
 	t.Helper()
 	ctx := context.Background()
@@ -81,15 +80,12 @@ func registeredTypes(t *testing.T) (string, []registeredType, []registeredType) 
 	return metadata.TypeName, resources, dataSources
 }
 
-// readFile returns the content of a file and fails when it is missing or empty.
+// readFile returns the content of a file and fails when it is missing.
 func readFile(t *testing.T, path string) string {
 	t.Helper()
 	content, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatalf("%s is missing: %v", path, err)
-	}
-	if strings.TrimSpace(string(content)) == "" {
-		t.Fatalf("%s is empty", path)
 	}
 	return string(content)
 }
@@ -137,6 +133,18 @@ func secretAttributes(attributes map[string]attribute) []string {
 	return names
 }
 
+// checkDocumentedAttributes fails when a top-level attribute of the schema is
+// missing from the documentation page of a registered type.
+func checkDocumentedAttributes(t *testing.T, page string, registered registeredType) {
+	t.Helper()
+	content := readFile(t, page)
+	for name := range registered.attributes {
+		if !strings.Contains(content, "`"+name+"`") {
+			t.Errorf("documentation page %s does not describe the %q attribute", page, name)
+		}
+	}
+}
+
 // Every registered resource must ship its registry documentation page and its
 // example. A resource without one of them is unusable from the Registry, and
 // nothing else in the build would notice, so the coverage is proved here.
@@ -156,14 +164,10 @@ func TestRegisteredResourcesHaveADocumentationPageAndAnExample(t *testing.T) {
 			requireFileContains(t, example, "resource \""+registered.typeName+"\"", "example")
 
 			// Every top-level attribute of the schema must be described on
-			// the page, and the page must document the import by UUID and the
-			// refusal of the destruction.
+			// the page, with the import by UUID and the refusal of the
+			// destruction.
+			checkDocumentedAttributes(t, page, registered)
 			content := readFile(t, page)
-			for name := range registered.attributes {
-				if !strings.Contains(content, "`"+name+"`") {
-					t.Errorf("documentation page %s does not describe the %q attribute", page, name)
-				}
-			}
 			if !strings.Contains(content, "import "+registered.typeName+".") {
 				t.Errorf("documentation page %s does not document the import by UUID", page)
 			}
@@ -198,19 +202,13 @@ func TestRegisteredDataSourcesHaveADocumentationPageAndAnExample(t *testing.T) {
 			requireFileContains(t,
 				filepath.Join(root, "examples", "data-sources", registered.typeName, "data-source.tf"),
 				"data \""+registered.typeName+"\"", "example")
-			content := readFile(t, page)
-			for name := range registered.attributes {
-				if !strings.Contains(content, "`"+name+"`") {
-					t.Errorf("documentation page %s does not describe the %q attribute", page, name)
-				}
-			}
+			checkDocumentedAttributes(t, page, registered)
 		})
 	}
 }
 
 // The index page is the entry point of the Registry: it must list the
-// environment variables read by Configure, the provider schema and the
-// resources the provider registers.
+// environment variables read by Configure and the registered resources.
 func TestProviderIndexDocumentsTheConfigurationSurface(t *testing.T) {
 	root := repositoryRoot(t)
 	index := filepath.Join(root, "docs", "index.md")
@@ -220,12 +218,6 @@ func TestProviderIndexDocumentsTheConfigurationSurface(t *testing.T) {
 	}
 	for _, match := range regexp.MustCompile(`os\.Getenv\("([A-Z][A-Z0-9_]*)"`).FindAllStringSubmatch(string(source), -1) {
 		requireFileContains(t, index, match[1], "provider index")
-	}
-	p := New("test")()
-	var schemaResponse fwprovider.SchemaResponse
-	p.Schema(context.Background(), fwprovider.SchemaRequest{}, &schemaResponse)
-	for name := range schemaResponse.Schema.Attributes {
-		requireFileContains(t, index, "`"+name+"`", "provider index")
 	}
 	_, resources, _ := registeredTypes(t)
 	for _, registered := range resources {

@@ -3,8 +3,7 @@
 Manages one complete AIOStreams `UserData` document. The provider reads the
 raw document, overlays only the fields it manages and preserves the unknown
 fields, so a native change the provider does not own survives a later
-reconciliation. The complete example is
-[examples/resources/aiostreams_configuration/resource.tf](../../examples/resources/aiostreams_configuration/resource.tf).
+reconciliation. The complete example is [examples/resources/aiostreams_configuration/resource.tf](../../examples/resources/aiostreams_configuration/resource.tf).
 
 ## Schema
 
@@ -51,13 +50,13 @@ tofu import aiostreams_configuration.family 8f1c2b6e-1d4a-4f7b-9c0e-2a5d3f6b8e11
 
 The imported state only holds the `uuid`. The write-only `password_wo` and
 `password_wo_version` must be set in the configuration before the next refresh
-or plan, because OpenTofu never restores a write-only value from the state.
-The provider warns about it at import time.
+or plan, because OpenTofu never restores a write-only value from the state;
+the provider warns about it at import time.
 
 ## Destroy
 
 The provider never calls `DELETE` on the AIOStreams API. Destroying the
-resource produces an error diagnostic and leaves the remote `UserData`
-document untouched: the remote account keeps its services, presets, catalogs
-and personas. A configuration is removed only through the native AIOStreams
+resource produces an error diagnostic and leaves the remote `UserData` document
+untouched: the remote account keeps its services, presets, catalogs and
+personas. A configuration is removed only through the native AIOStreams
 administration interface, outside Terraform.

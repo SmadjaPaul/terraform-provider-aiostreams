@@ -31,10 +31,8 @@ provider distribution, identity, recovery and runtime admission.
 
 ## Documentation
 
-- [Provider index](docs/index.md): environment variables read by `Configure`,
-  provider schema and registered resources.
-- [`aiostreams_configuration`](docs/resources/configuration.md): the schema,
-  the import by UUID and the refusal of the destruction.
+- [Provider index](docs/index.md) and
+  [`aiostreams_configuration`](docs/resources/configuration.md).
 - Examples: [provider](examples/provider/provider.tf) and
   [resource](examples/resources/aiostreams_configuration/resource.tf).
 

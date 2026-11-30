@@ -22,13 +22,8 @@ Do not put these values in Git, in a plan, in the state or in a log.
 
 ## Provider configuration
 
-```terraform
-provider "aiostreams" {
-  endpoint = var.aiostreams_endpoint
-}
-```
-
-The complete example is [examples/provider/provider.tf](../examples/provider/provider.tf).
+The provider is configured with the `endpoint` attribute; the complete example
+is [examples/provider/provider.tf](../examples/provider/provider.tf).
 
 ## Schema
 
@@ -41,5 +36,5 @@ The complete example is [examples/provider/provider.tf](../examples/provider/pro
 - [`aiostreams_configuration`](resources/configuration.md) owns one complete AIOStreams `UserData` document: family profiles, personas, native presets and addons, services, catalogs, templates, language preferences and JSON overlays.
 
 The provider registers no data source yet, and it never calls `DELETE`: a
-resource removed from the configuration produces an error diagnostic and
-leaves the remote document untouched.
+resource removed from the configuration produces an error diagnostic and leaves
+the remote document untouched.
