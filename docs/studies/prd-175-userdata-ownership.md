@@ -83,12 +83,16 @@ Proven by this study, in `internal/provider/ownership_test.go`:
 | no document sent after a detected concurrent change | `TestUpdateSendsNoDocumentAfterADetectedConcurrentChange` |
 | no state advance after a divergent re-read | `TestUpdateDoesNotAdvanceTheStateAfterADivergentReRead` |
 | the unknown fields are in the document sent, not only in the document read | `TestUpdateKeepsTheUnmanagedFieldsInTheDocumentItSends` |
-| the write-only value is sent, the published fingerprint does not depend on it, no diagnostic exposes it | `TestUpdateSendsTheWriteOnlySecretAndKeepsItOutOfTheFingerprint` |
+| the write-only value is sent, the published fingerprint does not depend on it, no diagnostic exposes it, even on a path that fails | `TestUpdateSendsTheWriteOnlySecretAndKeepsItOutOfTheFingerprint` |
 | the granularity of the projection | `TestManagedFingerprintIncludesTheUnmanagedFieldsOfAManagedList` |
 
 Each test was checked against a deliberate break of the guarantee it proves:
 the guard of the concurrent change, the verification after the PUT, the merge
 of the unknown fields, the redaction of the secrets, the projection.
+
+The diagnostic of the write-only value is checked on two paths that really
+fail: the divergent re-read, whose document carries the value, and the answer
+of the API that rejects the document and echoes it back.
 
 ## 7. Recommendation
 

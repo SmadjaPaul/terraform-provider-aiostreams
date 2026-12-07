@@ -28,6 +28,7 @@ type userDataAPI struct {
 	mutex      sync.Mutex
 	stored     json.RawMessage
 	afterWrite json.RawMessage
+	putStatus  int
 	written    []json.RawMessage
 }
 
@@ -50,6 +51,14 @@ func (api *userDataAPI) serve(t *testing.T) *httptest.Server {
 				return
 			}
 			api.written = append(api.written, body.Config)
+			if api.putStatus != 0 {
+				// The API rejects the document and echoes it back: a provider
+				// that surfaced the body of the answer would expose the
+				// write-only values the document carries.
+				w.WriteHeader(api.putStatus)
+				w.Write(body.Config)
+				return
+			}
 			if api.afterWrite != nil {
 				api.stored = api.afterWrite
 			} else {
@@ -130,6 +139,18 @@ func testUpdateFixture(remote json.RawMessage) (configurationModel, configuratio
 	state.UUID = types.StringValue("test-uuid")
 	state.ManagedFingerprint = types.StringValue(managedFingerprintForConfig(remote, state))
 	return config, state
+}
+
+// updateWithServiceSecret applies a configuration holding a write-only service
+// credential against an offline API and returns the response of the provider.
+func updateWithServiceSecret(t *testing.T, ctx context.Context, api *userDataAPI, remote json.RawMessage, secret string) *resource.UpdateResponse {
+	t.Helper()
+	client := testUserDataClient(t, api.serve(t))
+	config, state := testUpdateFixture(remote)
+	attributes := testServiceObject(types.StringValue("torbox")).Attributes()
+	attributes["credentials_json_wo"] = types.StringValue(`{"apiKey":"` + secret + `"}`)
+	config.Services = testObjectList(testServiceTypes(), types.ObjectValueMust(testServiceTypes(), attributes))
+	return runUpdate(t, ctx, client, config, state)
 }
 
 // The remote document changed after the last refresh. The provider must refuse
@@ -222,6 +243,7 @@ func TestUpdateKeepsTheUnmanagedFieldsInTheDocumentItSends(t *testing.T) {
 
 // A write-only value is sent to the API, but it never enters the fingerprint
 // published in the state: two different secrets produce the same fingerprint.
+// No diagnostic may expose it either, on a path that really fails.
 func TestUpdateSendsTheWriteOnlySecretAndKeepsItOutOfTheFingerprint(t *testing.T) {
 	ctx := context.Background()
 	remote := json.RawMessage(`{"services":[{"id":"torbox","credentials":{"apiKey":"remote"}}]}`)
@@ -229,13 +251,8 @@ func TestUpdateSendsTheWriteOnlySecretAndKeepsItOutOfTheFingerprint(t *testing.T
 	fingerprintForSecret := func(secret string) string {
 		t.Helper()
 		api := &userDataAPI{stored: remote}
-		client := testUserDataClient(t, api.serve(t))
-		config, state := testUpdateFixture(remote)
-		attributes := testServiceObject(types.StringValue("torbox")).Attributes()
-		attributes["credentials_json_wo"] = types.StringValue(`{"apiKey":"` + secret + `"}`)
-		config.Services = testObjectList(testServiceTypes(), types.ObjectValueMust(testServiceTypes(), attributes))
 
-		response := runUpdate(t, ctx, client, config, state)
+		response := updateWithServiceSecret(t, ctx, api, remote, secret)
 		if response.Diagnostics.HasError() {
 			t.Fatalf("the update failed: %v", response.Diagnostics)
 		}
@@ -249,11 +266,6 @@ func TestUpdateSendsTheWriteOnlySecretAndKeepsItOutOfTheFingerprint(t *testing.T
 		if !ok || credentials["apiKey"] != secret {
 			t.Fatalf("the write-only credential must reach the API: %#v", services[0])
 		}
-		for _, diagnostic := range response.Diagnostics.Errors() {
-			if strings.Contains(diagnostic.Summary()+diagnostic.Detail(), secret) {
-				t.Fatalf("a diagnostic exposed the write-only value: %s", diagnostic.Summary())
-			}
-		}
 		return publishedState(t, ctx, response).ManagedFingerprint.ValueString()
 	}
 
@@ -265,6 +277,46 @@ func TestUpdateSendsTheWriteOnlySecretAndKeepsItOutOfTheFingerprint(t *testing.T
 	}
 	if first != second {
 		t.Fatalf("the write-only value changed the published fingerprint: %q and %q", first, second)
+	}
+
+	// The API stores another document than the one it received: the
+	// verification after the PUT fails and the provider reports it. The
+	// document it holds carries the write-only value, so the diagnostic of a
+	// real failure must not expose it.
+	secret := "secret-exposed"
+	api := &userDataAPI{
+		stored:     remote,
+		afterWrite: json.RawMessage(`{"services":[{"id":"torbox","credentials":{"apiKey":"` + secret + `"}}],"formatter":{"id":"other"}}`),
+	}
+	response := updateWithServiceSecret(t, ctx, api, remote, secret)
+
+	if !response.Diagnostics.HasError() {
+		t.Fatal("the verification of the document must fail when the API persisted another one")
+	}
+	if summary := response.Diagnostics.Errors()[0].Summary(); !strings.Contains(summary, "verification mismatch") {
+		t.Fatalf("unexpected diagnostic: %s", summary)
+	}
+	for _, diagnostic := range response.Diagnostics {
+		if strings.Contains(diagnostic.Summary()+diagnostic.Detail(), secret) {
+			t.Fatalf("a diagnostic exposed the write-only value: %s", diagnostic.Summary())
+		}
+	}
+
+	// The API rejects the document and echoes it back. The body of the answer
+	// holds the write-only value, and the provider must not surface it either.
+	api = &userDataAPI{stored: remote, putStatus: http.StatusInternalServerError}
+	response = updateWithServiceSecret(t, ctx, api, remote, secret)
+
+	if !response.Diagnostics.HasError() {
+		t.Fatal("the update must fail when the API rejects the document")
+	}
+	if summary := response.Diagnostics.Errors()[0].Summary(); !strings.Contains(summary, "update failed") {
+		t.Fatalf("unexpected diagnostic: %s", summary)
+	}
+	for _, diagnostic := range response.Diagnostics {
+		if strings.Contains(diagnostic.Summary()+diagnostic.Detail(), secret) {
+			t.Fatalf("a diagnostic exposed the write-only value: %s", diagnostic.Summary())
+		}
 	}
 }
 
