@@ -1,6 +1,6 @@
 module github.com/SmadjaPaul/terraform-provider-aiostreams
 
-go 1.24.0
+go 1.26.12
 
 require github.com/hashicorp/terraform-plugin-framework v1.17.0
 
