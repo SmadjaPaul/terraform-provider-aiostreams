@@ -33,6 +33,8 @@ provider distribution, identity, recovery and runtime admission.
 
 - [Provider index](docs/index.md) and
   [`aiostreams_configuration`](docs/resources/configuration.md).
+- [Onboarding journey of a non-admin account](docs/onboarding-journey.md):
+  the end-to-end steps and their result.
 - Examples: [provider](examples/provider/provider.tf) and
   [resource](examples/resources/aiostreams_configuration/resource.tf).
 
