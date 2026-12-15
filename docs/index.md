@@ -38,3 +38,7 @@ is [examples/provider/provider.tf](../examples/provider/provider.tf).
 The provider registers no data source yet, and it never calls `DELETE`: a
 resource removed from the configuration produces an error diagnostic and leaves
 the remote document untouched.
+
+## Onboarding journey
+
+- [Onboarding journey of a non-admin account](onboarding-journey.md): the end-to-end steps and their result.
