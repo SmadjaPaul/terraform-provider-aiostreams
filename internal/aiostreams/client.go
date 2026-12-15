@@ -215,3 +215,23 @@ func (c *Client) Update(ctx context.Context, cred Credentials, config json.RawMe
 	}
 	return c.request(ctx, http.MethodPut, &cred, map[string]any{"config": config}, nil)
 }
+
+// SearchResult is the answer of the search endpoint: the streams of a title,
+// the sources that failed and the statistics of the sources that answered.
+type SearchResult struct {
+	Filtered   int              `json:"filtered"`
+	Results    []map[string]any `json:"results"`
+	Statistics []map[string]any `json:"statistics"`
+	Errors     []map[string]any `json:"errors"`
+}
+
+// Search asks the configured sources for the streams of a title. This
+// endpoint is the entry point of the playback chain: the client of the
+// television asks AIOStreams for the streams of the title it plays. The
+// credentials of the family configuration make the answer personalized.
+func (c *Client) Search(ctx context.Context, cred Credentials, contentType, id string) (SearchResult, error) {
+	var out SearchResult
+	query := url.Values{"type": {contentType}, "id": {id}}
+	err := c.requestPath(ctx, http.MethodGet, "/api/v1/search?"+query.Encode(), &cred, nil, &out)
+	return out, err
+}
