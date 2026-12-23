@@ -50,8 +50,11 @@ tofu import aiostreams_configuration.family 8f1c2b6e-1d4a-4f7b-9c0e-2a5d3f6b8e11
 
 The imported state only holds the `uuid`. The write-only `password_wo` and
 `password_wo_version` must be set in the configuration before the next refresh
-or plan, because OpenTofu never restores a write-only value from the state;
-the provider warns about it at import time.
+or plan, because OpenTofu never restores a write-only value from the state.
+The refresh and the plan also need `AIOSTREAMS_PASSWORD` in the provider
+environment: `Read` uses that variable, not `password_wo`, and fails with
+"Missing AIOStreams read credential" when it is absent. The provider warns
+about both at import time.
 
 ## Destroy
 
