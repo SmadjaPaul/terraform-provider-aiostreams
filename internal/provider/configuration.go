@@ -401,7 +401,7 @@ func redactedDocument(raw json.RawMessage) (string, bool) {
 
 func (r *configurationResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
 	resource.ImportStatePassthroughID(ctx, path.Root("uuid"), req, resp)
-	resp.Diagnostics.AddWarning("Imported configuration requires write-only credentials", "Set password_wo and password_wo_version before refresh or plan.")
+	resp.Diagnostics.AddWarning("Imported configuration requires read credentials", "Set password_wo and password_wo_version in the configuration, and set AIOSTREAMS_PASSWORD in the provider environment before refresh or plan: Read uses AIOSTREAMS_PASSWORD because OpenTofu never restores a write-only value from the state.")
 }
 
 func (r *configurationResource) readPassword(diags *diag.Diagnostics) (string, bool) {
